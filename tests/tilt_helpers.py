@@ -95,6 +95,7 @@ class FakeShadeClient:
         self.battery = battery
         self.is_connected = False
         self.set_position_calls = 0
+        self.last_speed: int | None = None
         self._notify = None
         self._assembler = P.BleMessageAssembler()
         self._tx_seq = 1
@@ -168,6 +169,7 @@ class FakeShadeClient:
         )
         if command is P.ShadeCommand.SET_POSITION:
             target = int.from_bytes(payload[:2], "little") // 10
+            self.last_speed = payload[2]
             delta = target - self.position
             self.position = max(0, min(100, round(self.position + delta * self._travel_fraction)))
             self.set_position_calls += 1
