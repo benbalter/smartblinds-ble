@@ -75,8 +75,8 @@ The hardware split into two ecosystems that do **not** share a data backend:
 - **Newer "Tilt"** → cloud `api.tiltsmarthome.com/v2/store/tilt`. **Same Auth0 tenant**
   (`mysmartblinds.auth0.com`), so a legacy login *succeeds* but returns 0 devices for
   Tilt users. Store: `rooms[].rollerShades[]`/`bridges[]`, each `{id = BLE MAC, name,
-  pairingKey}`; `pairingKey` is 32 bytes → Tilt BLE is likely **encrypted/authenticated**,
-  unlike the legacy protocol. Use `access_token` (id_token → 401).
+  pairingKey}`; the 32-byte `pairingKey` is the key for the encrypted, authenticated
+  Tilt BLE session (see `tilt/` above), unlike the plaintext legacy protocol. Use `access_token` (id_token → 401).
 
 Implications: `cloud.py` only serves *legacy* accounts; `tilt_cloud.py` serves Tilt
 ones. The key is `audience` — ask Auth0 for `Tilt Settings Storage API` with the
