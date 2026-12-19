@@ -6,6 +6,11 @@ This project has two hardware tracks (see [`docs/PROTOCOL.md`](docs/PROTOCOL.md)
 Everything below concerns the **Tilt roller shade** path; the legacy
 `SmartBlind_DFU` path remains an unverified hypothesis and has not changed.
 
+## Unreleased
+
+- **Quiet mode for Tilt shades.** `TiltShadeClient.set_position_and_read_status()` takes a keyword-only `speed` (1 to 100, default 100), so a shade can move slower and quieter. Thanks to [@eamodio](https://github.com/eamodio) ([#8](https://github.com/benbalter/smartblinds-ble/pull/8)).
+- A slow move that covers less than 1% before the read-back no longer raises `PositionVerificationPending`. The check compares the tenths of a percent the shade reports instead of rounded percent. A very slow move can still need a longer `settle_seconds`.
+
 ## 0.1.3 — 2026-10-03
 
 - Test fixtures use placeholder device addresses instead of real hardware ones.
