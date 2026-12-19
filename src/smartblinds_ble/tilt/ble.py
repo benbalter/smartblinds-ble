@@ -82,9 +82,11 @@ class PositionVerificationPending(AmbiguousPositionWrite):
 def _moved_toward(before: ShadeStatus, after: ShadeStatus, target_percent: int) -> bool:
     """Whether the shade's position changed in the direction of the target."""
 
-    if target_percent > before.position_percent:
-        return after.position_percent > before.position_percent
-    return after.position_percent < before.position_percent
+    # Compare raw tenths, not rounded percent: at a low speed the shade can cover
+    # less than 1% in the settle window, and rounding would call that stuck.
+    if target_percent * 10 > before.raw_position:
+        return after.raw_position > before.raw_position
+    return after.raw_position < before.raw_position
 
 
 def _global_ble_lock() -> asyncio.Lock:
@@ -157,6 +159,7 @@ class TiltShadeClient:
         self,
         position_percent: int,
         *,
+        speed: int = 100,
         settle_seconds: float = 2.0,
     ) -> tuple[ShadeStatus, bool]:
         """Set one bounded target once, then verify it without resending.
@@ -167,6 +170,10 @@ class TiltShadeClient:
         read-back is used to prove the shade *responded to* the command, not to
         wait out the movement. Compare ``status.position_percent`` against the
         target if the caller needs to know whether travel finished.
+
+        ``speed`` (1-100, default 100) is the motor speed; lower is slower and
+        quieter. A very slow move may not register within ``settle_seconds``,
+        so raise it if slow moves are reported as not moving.
 
         :class:`PositionVerificationPending` is raised only when the shade
         answered but did not move toward the target at all — a stuck motor, a
@@ -179,13 +186,15 @@ class TiltShadeClient:
             raise TiltProtocolError("Position must be an integer percent.")
         if not 0 <= position_percent <= 100:
             raise TiltProtocolError("Position must be between 0 and 100 percent.")
+        if isinstance(speed, bool) or not isinstance(speed, int) or not 1 <= speed <= 100:
+            raise TiltProtocolError("Speed must be an integer between 1 and 100.")
 
         async def operation(session: _TiltBleSession) -> tuple[ShadeStatus, bool]:
             before = await session.read_status()
             if before.position_percent == position_percent:
                 return before, False
             try:
-                await session.set_position(position_percent)
+                await session.set_position(position_percent, speed=speed)
             except TiltBleTimeout:
                 try:
                     after_timeout = await session.read_status()
@@ -374,7 +383,7 @@ class _TiltBleSession:
         response = await self._application_request(ShadeCommand.GET_STATUS, retry_chunks=True)
         return parse_status(response)
 
-    async def set_position(self, position_percent: int) -> None:
+    async def set_position(self, position_percent: int, *, speed: int = 100) -> None:
         nonce = self._require_nonce()
         counter, message_id = self._take_application_ids()
         frame = encode_position_request(
@@ -383,6 +392,7 @@ class _TiltBleSession:
             nonce=nonce,
             counter=counter,
             message_id=message_id,
+            speed=speed,
         )
         response_frame = await self._send_frame(frame, retry_chunks=False)
         decode_application_response(
