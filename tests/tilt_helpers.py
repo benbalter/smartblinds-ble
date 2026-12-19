@@ -91,7 +91,7 @@ class FakeShadeClient:
         # 1.0 teleports (the default, and what most tests want), 0.5 is a shade
         # still travelling, 0.0 a stuck motor, negative one moving the wrong way.
         self._travel_fraction = travel_fraction
-        self.position = start_position  # percent
+        self.position: float = start_position  # percent, to 0.1 like the real shade
         self.battery = battery
         self.is_connected = False
         self.set_position_calls = 0
@@ -168,14 +168,14 @@ class FakeShadeClient:
             frame, key=self._key, nonce=self._nonce
         )
         if command is P.ShadeCommand.SET_POSITION:
-            target = int.from_bytes(payload[:2], "little") // 10
+            target = int.from_bytes(payload[:2], "little") / 10
             self.last_speed = payload[2]
             delta = target - self.position
-            self.position = max(0, min(100, round(self.position + delta * self._travel_fraction)))
+            self.position = max(0, min(100, self.position + delta * self._travel_fraction))
             self.set_position_calls += 1
             body = b""
         elif command is P.ShadeCommand.GET_STATUS:
-            body = status_payload(self.position * 10, self.battery)
+            body = status_payload(round(self.position * 10), self.battery)
         elif command is P.ShadeCommand.GET_BATTERY:
             body = bytes([self.battery, 0])
         else:

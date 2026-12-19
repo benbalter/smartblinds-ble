@@ -105,6 +105,19 @@ async def test_set_position_returns_while_shade_is_still_travelling():
     assert shade.set_position_calls == 1  # and never resent
 
 
+async def test_set_position_counts_sub_percent_travel_as_moving():
+    # A slow move can cover under 1% before the read-back; the shade reports
+    # tenths, so that still proves it responded and must not raise.
+    shade = H.FakeShadeClient(KEY, start_position=0, travel_fraction=0.004)
+    client = TiltShadeClient(
+        MAC, KEY, allow_position_writes=True, client_factory=_factory_for(shade)
+    )
+    status, moved = await client.set_position_and_read_status(100, speed=1, settle_seconds=0)
+    assert moved is True
+    assert status.raw_position == 4
+    assert status.position_percent == 0
+
+
 async def test_set_position_raises_when_shade_does_not_move():
     shade = H.FakeShadeClient(KEY, start_position=0, travel_fraction=0.0)
     client = TiltShadeClient(

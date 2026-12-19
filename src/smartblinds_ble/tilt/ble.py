@@ -82,9 +82,11 @@ class PositionVerificationPending(AmbiguousPositionWrite):
 def _moved_toward(before: ShadeStatus, after: ShadeStatus, target_percent: int) -> bool:
     """Whether the shade's position changed in the direction of the target."""
 
-    if target_percent > before.position_percent:
-        return after.position_percent > before.position_percent
-    return after.position_percent < before.position_percent
+    # Compare raw tenths, not rounded percent: at a low speed the shade can cover
+    # less than 1% in the settle window, and rounding would call that stuck.
+    if target_percent * 10 > before.raw_position:
+        return after.raw_position > before.raw_position
+    return after.raw_position < before.raw_position
 
 
 def _global_ble_lock() -> asyncio.Lock:
@@ -168,6 +170,10 @@ class TiltShadeClient:
         read-back is used to prove the shade *responded to* the command, not to
         wait out the movement. Compare ``status.position_percent`` against the
         target if the caller needs to know whether travel finished.
+
+        ``speed`` (1-100, default 100) is the motor speed; lower is slower and
+        quieter. A very slow move may not register within ``settle_seconds``,
+        so raise it if slow moves are reported as not moving.
 
         :class:`PositionVerificationPending` is raised only when the shade
         answered but did not move toward the target at all — a stuck motor, a
